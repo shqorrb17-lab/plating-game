@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#14181f">
+  <title>도금 두께 맞추기</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <header class="hud">
+      <div><span class="label">레벨</span><b id="level">1</b></div>
+      <div><span class="label">점수</span><b id="score">0</b></div>
+      <div><span class="label">목숨</span><b id="lives">●●●</b></div>
+      <div><span class="label">최고</span><b id="best">0</b></div>
+    </header>
+
+    <section class="spec">
+      <div class="spec-main">목표 <b id="target">8.0</b> µm</div>
+      <div class="spec-tol">공차 ±<span id="tol">1.0</span> µm</div>
+    </section>
+
+    <!-- 단면도: 위로 갈수록 도금층이 두꺼워짐 -->
+    <section class="tank">
+      <div class="gauge">
+        <div class="tol-band" id="tolBand"></div>
+        <div class="target-line" id="targetLine"></div>
+        <div class="layer" id="layer"></div>
+        <div class="base">소지 금속</div>
+      </div>
+      <div class="readout"><span id="now">0.0</span> µm</div>
+      <div class="hint" id="hint"></div>
+    </section>
+
+    <section class="message" id="message">버튼을 누르고 있으면 도금이 쌓여요.<br>목표 두께에서 손을 떼세요!</section>
+
+    <button id="plateBtn" class="plate-btn" type="button">누르고 있기</button>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
