@@ -52,7 +52,7 @@ STAGES.push({
       return p < 1;
     });
     on = false; hb.disabled = true; hb.textContent = '융착 완료';
-    SFX.ok(); vib(40);
+    SFX.ok(); feedbackAt('medium', cv, [C.yel, C.ng, C.niL]);
     await loop((dt) => { pressY = Math.max(0, pressY - 4 * dt); drawWeld(); return pressY > 0; });
     await sleep(500);
 

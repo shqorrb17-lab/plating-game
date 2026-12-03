@@ -29,12 +29,17 @@ const vib = (p) => { if (navigator.vibrate) navigator.vibrate(p); };
 const once = (el, ev = 'click') => new Promise((r) => el.addEventListener(ev, r, { once: true }));
 const getBest = () => Number(localStorage.getItem(BEST_KEY) || 0);
 
+// 시간 배율. 히트스톱 동안 잠깐 0.05로 떨어져 게임 속 움직임이 '멈칫'한다.
+const TIME = { scale: 1 };
+
 // 매 프레임 step(dt)를 호출. step이 false를 돌려주면 끝난다.
-function loop(step) {
+// real=true 이면 히트스톱의 영향을 받지 않는다(흔들림·파티클·화면 연출용).
+function loop(step, real = false) {
   return new Promise((res) => {
     let last = performance.now();
     const f = (t) => {
-      const dt = Math.min(0.05, (t - last) / 1000);
+      const raw = Math.min(0.05, (t - last) / 1000);
+      const dt = real ? raw : raw * TIME.scale;
       last = t;
       if (step(dt) === false) { res(); return; }
       requestAnimationFrame(f);
@@ -93,11 +98,80 @@ function hazard(ctx, x, y, w, h) {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if ((i + j) % 6 < 3) ctx.fillRect(Math.round(x) + i, Math.round(y) + j, 1, 1);
 }
 
-// ---------- 효과: 흔들림, 파티클 ----------
-function shake() {
+// ---------- 손맛(juice) — game-feel 스킬 방식 ----------
+// 트라우마 흔들림: 사건이 trauma를 더하고, 시간이 지나면 저절로 줄어든다.
+// 실제 흔들림 = trauma² 라서 작은 사건은 살짝, 큰 사건은 크게 흔들린다.
+// 매 프레임 무작위가 아니라 사인파를 섞어 부드럽게 흔든다. 화면(보이는 것)만 움직이고 게임 판정은 건드리지 않는다.
+let trauma = 0, shakeT = 0, shaking = false;
+function addTrauma(amount) {
   if (REDUCED) return;
-  const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake');
+  trauma = clamp(trauma + amount, 0, 1);
+  if (shaking) return;
+  shaking = true;
+  const el = $('#screen');
+  loop((dt) => {
+    trauma = Math.max(0, trauma - 1.4 * dt);
+    shakeT += dt * 30;
+    const s = trauma * trauma;
+    const x = Math.round(12 * s * Math.sin(shakeT * 1.7) / PX) * PX;
+    const y = Math.round(8 * s * Math.sin(shakeT * 2.3) / PX) * PX;
+    const r = 1.5 * s * Math.sin(shakeT * 1.1);
+    el.style.transform = trauma > 0 ? `translate(${x}px, ${y}px) rotate(${r}deg)` : '';
+    if (trauma <= 0) { shaking = false; return false; }
+    return true;
+  }, true);
 }
+const shake = () => addTrauma(0.6);
+
+// 히트스톱: 잠깐 시간을 거의 멈춘다. 겹쳐 불려도 가장 마지막 호출만 시간을 되돌린다.
+let stopId = 0;
+function hitStop(sec) {
+  if (!sec) return;
+  const my = ++stopId;
+  TIME.scale = 0.05;
+  setTimeout(() => { if (my === stopId) TIME.scale = 1; }, sec * 1000);
+}
+
+// 번쩍임: 1초에 최대 3번(광과민성 기준 WCAG 2.3.1), 움직임 줄이기 설정이면 생략
+let flashTimes = [];
+function flash() {
+  if (REDUCED) return;
+  const now = performance.now();
+  flashTimes = flashTimes.filter((t) => now - t < 1000);
+  if (flashTimes.length >= 3) return;
+  flashTimes.push(now);
+  const f = document.createElement('div');
+  f.className = 'flash';
+  document.body.appendChild(f);
+  f.animate([{ opacity: 0.45 }, { opacity: 0 }], { duration: 140, easing: 'steps(3)' }).onfinish = () => f.remove();
+}
+
+// 오버슛 팝: 찌그러졌다가 목표 크기를 살짝 지나쳐 제자리로 (easeOutBack)
+function pop(el, base = '', from = 'scale(1.3, 0.7)', dur = 200) {
+  if (!el || REDUCED) return;
+  el.animate([{ transform: `${base} ${from}` }, { transform: `${base} scale(1)` }],
+    { duration: dur, easing: 'cubic-bezier(.34, 1.56, .64, 1)' });
+}
+
+// 피드백 단계: 사건 하나에 여러 반응을 비율 맞춰 한꺼번에 발사한다
+const TIERS = {
+  small: { trauma: 0.15, stop: 0, n: 4 },
+  medium: { trauma: 0.4, stop: 0.05, n: 10 },
+  large: { trauma: 0.8, stop: 0.12, n: 30, flash: true },
+};
+function feedback(tier, x, y, colors) {
+  const t = TIERS[tier];
+  addTrauma(t.trauma);
+  hitStop(t.stop);
+  if (x !== undefined) burst(x, y, colors, t.n);
+  if (t.flash) flash();
+  if (tier !== 'small') vib(tier === 'large' ? 80 : 30);
+}
+function feedbackAt(tier, el, colors) {
+  const r = el.getBoundingClientRect();
+  feedback(tier, r.left + r.width / 2, r.top + r.height / 2, colors);
+}
+
 const fxCanvas = document.createElement('canvas');
 fxCanvas.id = 'fx';
 document.addEventListener('DOMContentLoaded', () => document.body.appendChild(fxCanvas));
@@ -122,7 +196,7 @@ function burst(clientX, clientY, colors = [C.yel, C.okL, C.niL], n = 28) {
     for (let i = parts.length - 1; i >= 0; i--) if (parts[i].life <= 0) parts.splice(i, 1);
     if (!parts.length) { ctx.clearRect(0, 0, w, h); fxRunning = false; return false; }
     return true;
-  });
+  }, true);
 }
 function burstAt(el, colors) { const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, colors); }
 
@@ -156,8 +230,12 @@ async function readyGo(container) {
 const screenEl = $('#screen');
 function show(html) { screenEl.innerHTML = html; screenEl.scrollTop = 0; return screenEl; }
 
+let shownScore = 0;
 function renderTop(cur) {
-  $('#score').textContent = G.score;
+  const sc = $('#score');
+  sc.textContent = G.score;
+  if (G.score !== shownScore && G.score > 0) pop(sc, '', 'scale(1.8)', 320);
+  shownScore = G.score;
   const items = STAGES.map((s, i) => {
     const r = G.results[i];
     const cls = r ? (r.ok ? 'ok' : 'ng') : (i === cur ? 'cur' : '');
@@ -273,7 +351,8 @@ async function resultScreen(s, r, i) {
     st.classList.add('in');
     SFX.stamp();
     setTimeout(() => {
-      if (r.ok) { SFX.ok(); burstAt(st, [C.okL, C.yel, C.niL]); } else { SFX.ng(); shake(); }
+      pop(st, 'rotate(-6deg)', 'scale(1.4, 0.6)', 280);
+      if (r.ok) { SFX.ok(); feedbackAt('medium', st, [C.okL, C.yel, C.niL]); } else { SFX.ng(); feedback('large'); }
     }, 120);
   }, 250);
   await once($('#go'));
@@ -306,7 +385,10 @@ async function finalScreen() {
   for (let k = 4; k < r - 1; k += 3) ring(ctx, cx, cy, k, C.niL);
   disc(ctx, cx, cy, Math.round(r * 0.3), C.niD); disc(ctx, cx, cy, Math.round(r * 0.22), C.tank);
   SFX.fanfare();
-  if (okCount === STAGES.length) setTimeout(() => burstAt($('#roll'), [C.yel, C.niL, C.okL, C.cu]), 300);
+  setTimeout(() => {
+    pop($('#roll'), '', 'scale(0.6)', 400);
+    if (okCount === STAGES.length) feedbackAt('large', $('#roll'), [C.yel, C.niL, C.okL, C.cu]);
+  }, 300);
   await once($('#go'));
 }
 
@@ -331,12 +413,17 @@ async function main() {
 }
 
 // 버튼 공통 효과음, 음소거 버튼
-document.addEventListener('click', (e) => { if (e.target.closest('.btn')) { SFX.unlock(); SFX.click(); } });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.btn');
+  if (!b) return;
+  SFX.unlock(); SFX.click(); SFX.bgm(); // 첫 버튼 클릭(사용자 동작) 때 배경음이 시작된다
+  pop(b, '', 'scale(1.12, 0.86)', 180);
+});
 document.addEventListener('DOMContentLoaded', () => {
   const m = $('#mute');
-  const paint = () => { m.textContent = SFX.muted ? '무음' : '소리'; m.classList.toggle('off', SFX.muted); };
+  const paint = () => { m.textContent = ['소리', '효과음', '무음'][SFX.mode]; m.classList.toggle('off', SFX.mode === 2); };
   paint();
-  m.addEventListener('click', () => { SFX.toggle(); paint(); });
+  m.addEventListener('click', () => { SFX.toggle(); paint(); pop(m, '', 'scale(1.2, 0.8)', 180); });
 });
 window.addEventListener('load', main);
 

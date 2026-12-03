@@ -88,10 +88,10 @@ STAGES.push({
         if (done) return; done = true;
         if (ok) {
           x = sx; y = sy; vx = vy = 0; hold = 1; flashT = 0.5;
-          st.textContent = '장착 완료'; SFX.clunk(); vib(60);
-          const r = cv.getBoundingClientRect(); burst(r.left + sx, r.top + sy, [C.yel, C.niL, C.cuL]);
+          st.textContent = '장착 완료'; SFX.clunk();
+          const r = cv.getBoundingClientRect(); feedback('large', r.left + sx, r.top + sy, [C.yel, C.niL, C.cuL]);
         } else {
-          st.textContent = detail; SFX.crash(); shake(); vib([120, 60, 120]);
+          st.textContent = detail; SFX.crash(); feedback('large'); vib([120, 60, 120]);
         }
         loop((dt) => { flashT = Math.max(0, flashT - dt * 2); draw(ok ? 'aligned' : 'near'); return flashT > 0; });
         setTimeout(() => resolve({ ok, score: ok ? 100 + Math.round(time * 10) : 0, detail }), 1000);

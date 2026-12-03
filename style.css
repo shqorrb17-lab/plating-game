@@ -171,3 +171,6 @@ b, strong { font-weight: normal; color: var(--yel); }
 @media (prefers-reduced-motion: reduce) {
   .stamp.in { animation: none; transform: rotate(-6deg); opacity: 1; }
 }
+
+/* 번쩍임(큰 사건): 화면 전체를 잠깐 밝힌다 */
+.flash { position: fixed; inset: 0; background: #f4f7f9; pointer-events: none; z-index: 60; opacity: 0; }

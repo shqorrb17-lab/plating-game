@@ -2,7 +2,9 @@
 'use strict';
 const SFX = (() => {
   let ac = null;
-  let muted = localStorage.getItem('pdak-mute') === '1';
+  // 소리 모드: 0 = 배경음+효과음, 1 = 효과음만, 2 = 무음
+  let mode = Number(localStorage.getItem('pdak-sound') ?? (localStorage.getItem('pdak-mute') === '1' ? 2 : 0)) || 0;
+  let muted = mode === 2;
 
   function ctx() {
     if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -36,9 +38,67 @@ const SFX = (() => {
     s.start(t);
   }
 
+  // ---------- 배경음(BGM): 직접 만든 8비트 반복곡, 132bpm, 코드 C-Am-F-G ----------
+  // 미리 0.1초 앞까지 음을 예약해 두는 방식(lookahead 스케줄러)이라 박자가 흔들리지 않는다.
+  const STEP = 60 / 132 / 2;            // 8분음표 길이(초)
+  const ROOT = [48, 45, 41, 43];        // 마디별 베이스 근음 (C Am F G)
+  const MEL = [
+    72, 0, 76, 79, 76, 0, 72, 0,   69, 0, 72, 76, 74, 72, 69, 0,
+    65, 0, 69, 72, 77, 76, 72, 0,  74, 0, 71, 67, 71, 74, 79, 0,
+    79, 0, 76, 0, 72, 76, 79, 84,  81, 0, 79, 76, 72, 0, 69, 0,
+    77, 76, 72, 69, 72, 0, 77, 0,  79, 77, 74, 71, 67, 0, 0, 0,
+  ];
+  const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+  let bus = null, hatBuf = null, timer = null, step = 0, nextT = 0;
+  function voice(f, t, dur, type, vol, f2) {
+    const a = ac, o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(bus); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function hat(t, vol) {
+    const s = ac.createBufferSource(), g = ac.createGain();
+    s.buffer = hatBuf; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    s.connect(g).connect(bus); s.start(t); s.stop(t + 0.05);
+  }
+  function schedule() {
+    while (nextT < ac.currentTime + 0.12) {
+      const i = step % 64, bar = Math.floor(i / 8) % 4, k = i % 8;
+      voice(hz(ROOT[bar] + (k % 2 ? 12 : 0)), nextT, STEP * 0.9, 'triangle', 0.16);
+      if (MEL[i]) voice(hz(MEL[i]), nextT, STEP * (MEL[i + 1] ? 0.8 : 1.6), 'square', 0.05);
+      if (k % 4 === 0) voice(150, nextT, 0.12, 'sine', 0.35, 45);
+      hat(nextT, k % 2 ? 0.06 : 0.025);
+      nextT += STEP; step++;
+    }
+  }
+  function bgmStart() {
+    if (mode !== 0 || timer || document.hidden) return;
+    try { ctx(); } catch (_) { return; }
+    if (!bus) {
+      bus = ac.createGain(); bus.gain.value = 0.35; bus.connect(ac.destination);
+      hatBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.05), ac.sampleRate);
+      const d = hatBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (i % 2 ? 1 : -0.5);
+    }
+    nextT = ac.currentTime + 0.05;
+    timer = setInterval(schedule, 25);
+  }
+  function bgmStop() { clearInterval(timer); timer = null; }
+  // 다른 앱으로 넘어가면 배경음을 멈추고, 돌아오면 다시 튼다
+  document.addEventListener('visibilitychange', () => { if (document.hidden) bgmStop(); else if (ac) bgmStart(); });
+
   return {
     get muted() { return muted; },
-    toggle() { muted = !muted; localStorage.setItem('pdak-mute', muted ? '1' : '0'); if (!muted) this.click(); return muted; },
+    get mode() { return mode; },
+    toggle() {
+      mode = (mode + 1) % 3; muted = mode === 2;
+      localStorage.setItem('pdak-sound', String(mode));
+      if (mode === 0) bgmStart(); else bgmStop();
+      if (!muted) this.click();
+      return mode;
+    },
+    bgm: bgmStart,
     unlock() { try { ctx(); } catch (_) { /* 소리 미지원 */ } },
     click() { tone(660, 0.05, 'square', 0, 0.08); },
     tick() { tone(1320, 0.03, 'square', 0, 0.05); },

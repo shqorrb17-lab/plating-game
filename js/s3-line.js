@@ -94,7 +94,7 @@ async function pretreat(sub) {
     for (const o of oils) {
       o.x += speed * dt;
       if (active && o.x > zx0 && o.x < zx1 && o.c > 0) { o.c -= dt / 0.4; if (o.c <= 0) { SFX.tick(); for (let i = 0; i < 6; i++) bubbles.push({ x: o.x + rand(-3, 3), y: o.y, v: rand(20, 40), oil: true }); } }
-      if (!o.done && o.x > w + 8) { o.done = true; if (o.c > 0.15) { left++; SFX.miss(); } else cleaned++; }
+      if (!o.done && o.x > w + 8) { o.done = true; if (o.c > 0.15) { left++; SFX.miss(); addTrauma(0.25); } else { cleaned++; SFX.mark(); addTrauma(0.12); } }
     }
     if (active) for (let i = 0; i < 2; i++) bubbles.push({ x: rand(zx0, zx1), y: y0 + rand(0, bh), v: rand(15, 35) });
     for (const b of bubbles) b.y -= b.v * dt;
@@ -188,7 +188,7 @@ async function plating(sub) {
   result = ok ? 'ok' : 'ng'; draw();
   now.textContent = th.toFixed(2);
   hb.textContent = ok ? `합격, 오차 ${(th - target).toFixed(2)}` : (th > target ? '과도금' : '도금 부족');
-  if (ok) { SFX.ok(); burstAt(cv, [C.niL, C.okL]); } else { SFX.ng(); shake(); }
+  if (ok) { SFX.ok(); feedbackAt('medium', cv, [C.niL, C.okL]); } else { SFX.ng(); feedback('large'); }
   await sleep(1300);
   return { name: '니켈 도금', ok, score: ok ? 100 + Math.round((1 - err / TOL) * 100) : 0 };
 }
@@ -243,7 +243,7 @@ async function chromate(sub) {
   draw(true);
   hb.disabled = true;
   hb.textContent = ok ? `피막 양호, 유지율 ${Math.round(rate * 100)}%` : `피막 부족, 유지율 ${Math.round(rate * 100)}%`;
-  if (ok) { SFX.ok(); burstAt(cv, [C.cr, C.okL]); } else { SFX.ng(); shake(); }
+  if (ok) { SFX.ok(); feedbackAt('medium', cv, [C.cr, C.okL]); } else { SFX.ng(); feedback('large'); }
   await sleep(1300);
   return { name: '후처리', ok, score: Math.round(rate * 200) };
 }

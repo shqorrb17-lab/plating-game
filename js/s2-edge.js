@@ -86,7 +86,7 @@ STAGES.push({
         tries -= 1; triesEl.textContent = tries;
         if (Math.abs(diff) <= TOL) {
           msg.className = 'msg ok'; msg.textContent = '세팅 완료. 형상이 목표와 맞습니다.';
-          SFX.ok(); vib(40); burstAt(cv, [C.yel, C.cuL, C.niL]);
+          SFX.ok(); feedbackAt('medium', cv, [C.yel, C.cuL, C.niL]);
           const score = [100, 200, 300][tries];
           setTimeout(() => resolve({ ok: true, score, detail: `시험 가공 ${3 - tries}번 만에 세팅했습니다.` }), 1100);
           return;
@@ -96,9 +96,9 @@ STAGES.push({
         msg.innerHTML = diff < 0
           ? `형상이 덜 잡혔습니다. 압력을 <b>${much} 올리세요</b>.`
           : `너무 눌려 찌그러졌습니다. 압력을 <b>${much} 내리세요</b>.`;
-        SFX.miss(); vib([60, 40, 60]);
+        SFX.miss(); vib([60, 40, 60]); addTrauma(0.25);
         if (tries <= 0) {
-          shake();
+          feedback('large');
           setTimeout(() => resolve({ ok: false, score: 0, detail: diff < 0 ? '압력이 약해 형상이 덜 잡혔습니다.' : '압력이 세서 형상이 찌그러졌습니다.' }), 1300);
           return;
         }

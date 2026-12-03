@@ -28,7 +28,7 @@ STAGES.push({
         e.preventDefault(); SFX.unlock();
         const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k;
         const hit = stains.find((s) => !s.marked && !s.out && Math.hypot(s.x - px, s.y - py) < s.r + 7);
-        if (hit) { hit.marked = true; caught++; cgEl.textContent = caught; SFX.mark(); vib(20); burst(e.clientX, e.clientY, [C.ng, C.yel], 10); }
+        if (hit) { hit.marked = true; caught++; cgEl.textContent = caught; SFX.mark(); vib(20); feedback('small', e.clientX, e.clientY, [C.ng, C.yel]); }
         else { falseHit++; fx.push({ x: px, y: py, life: 0.6, text: '과검출' }); SFX.miss(); vib([30, 30, 30]); }
       });
 
@@ -79,7 +79,7 @@ STAGES.push({
           s.y += speed * dt;
           if (!s.out && s.y > h + s.r) {
             s.out = true;
-            if (!s.marked) { missed++; msEl.textContent = missed; fx.push({ x: s.x, y: h - 8, life: 0.8, text: '유출' }); SFX.miss(); }
+            if (!s.marked) { missed++; msEl.textContent = missed; fx.push({ x: s.x, y: h - 8, life: 0.8, text: '유출' }); SFX.miss(); addTrauma(0.35); }
           }
         }
         const r = Math.min(ROLLS, Math.floor(t / ROLL_SEC) + 1);
