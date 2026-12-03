@@ -308,7 +308,7 @@ async function titleScreen() {
     <div class="title">
       <canvas class="hero pix" id="hero"></canvas>
       <h1>풍산디에이케이<br>공정 여행</h1>
-      <p class="sub">구리 코일 한 롤이 리드탭용 메탈 소재가 되기까지, 다섯 개 공정을 직접 돌려 보세요.</p>
+      ${GUIDE.html('base', '어서 와요! 구리 코일 한 롤이 리드탭용 메탈 소재가 되기까지, 다섯 개 공정을 같이 돌려 봐요.')}
       <button class="btn primary" id="go">여행 시작</button>
       <p class="best">최고 기록 <b>${getBest()}</b>점</p>
     </div>`);
@@ -323,6 +323,7 @@ async function introScreen(s, i) {
     <article class="sheet">
       <header><span>작업 지시서</span><span>공정 ${i + 1} / ${STAGES.length}</span></header>
       <h2>${s.name}</h2>
+      ${GUIDE.html('base', GUIDE.SAY[i], 'small')}
       <dl>
         <dt>하는 일</dt><dd>${s.desc}</dd>
         <dt>조작</dt><dd>${s.how}</dd>
@@ -343,7 +344,7 @@ async function resultScreen(s, r, i) {
       ${r.ok ? '' : `<p class="cause">${r.cause || s.cause}</p>`}
       ${r.detail ? `<p class="detail">${r.detail}</p>` : ''}
       <p class="gain">+${r.score}점</p>
-      <p class="lesson">${s.lesson}</p>
+      ${GUIDE.html(r.ok ? 'ok' : 'ng', r.ok ? '좋아요! ' + s.lesson : '괜찮아요. ' + s.lesson, 'small')}
       <button class="btn primary" id="go">${last ? '출하하기' : '다음 공정으로'}</button>
     </article>`);
   const st = $('#stamp');
@@ -352,6 +353,7 @@ async function resultScreen(s, r, i) {
     SFX.stamp();
     setTimeout(() => {
       pop(st, 'rotate(-6deg)', 'scale(1.4, 0.6)', 280);
+      pop($('.guide-face'), '', 'scale(0.8, 1.2)', 300);
       if (r.ok) { SFX.ok(); feedbackAt('medium', st, [C.okL, C.yel, C.niL]); } else { SFX.ng(); feedback('large'); }
     }, 120);
   }, 250);
@@ -375,7 +377,9 @@ async function finalScreen() {
       }).join('')}</ol>
       <p class="total"><b>${G.score}</b>점</p>
       <p class="best">${newBest ? '신기록입니다!' : `최고 기록 ${prevBest}점`}</p>
-      <p class="lesson">앞 공정이 뒤 공정 품질을 결정합니다. 불량이 난 공정을 다시 도전해 보세요.</p>
+      ${okCount === STAGES.length
+        ? GUIDE.html('ok', '완벽해요! 앞 공정이 뒤 공정 품질을 결정한다는 것, 이제 아시겠죠?', 'small')
+        : GUIDE.html('ng', '앞 공정이 뒤 공정 품질을 결정해요. 불량이 난 공정을 다시 도전해 봐요.', 'small')}
       <button class="btn primary" id="go">처음부터 다시</button>
     </article>`);
   // 완성된 은색 롤 그림
