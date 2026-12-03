@@ -3,24 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#14181f">
+  <meta name="theme-color" content="#173f4f">
   <title>풍산디에이케이 공정 여행</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preload" href="fonts/Galmuri14.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main id="app">
     <header id="top">
       <ol id="steps"></ol>
-      <div class="score">점수 <b id="score">0</b></div>
+      <div class="score"><span>점수</span><b id="score">0</b></div>
+      <button id="mute" type="button">소리</button>
     </header>
     <section id="screen"></section>
   </main>
 
-  <!-- core.js: 화면 흐름(시작→공정 소개→미니게임→결과→완성) / s1~s5: 공정별 미니게임 -->
+  <!-- core.js: 화면 흐름·픽셀 그림 도구 / sfx.js: 8비트 효과음 / s1~s5: 공정별 미니게임 -->
   <script src="js/core.js"></script>
+  <script src="js/sfx.js"></script>
   <script src="js/s1-coil.js"></script>
   <script src="js/s2-edge.js"></script>
   <script src="js/s3-line.js"></script>

@@ -27,3 +27,11 @@ python3 -m http.server 8000   # 저장소 폴더에서 실행 → http://localho
 ## 수정할 때
 - 공정별 미니게임은 `js/s1~s5` 파일만 고치면 됩니다.
 - `sw.js`는 "인터넷 먼저" 방식이라 수정 사항이 폰에 바로 반영됩니다. 새 파일을 추가하면 `FILES` 목록에도 넣어 주세요.
+
+## 디자인
+- 레트로 픽셀 스타일입니다. 색은 공정 현장(전해액, 구리, 니켈, 공장 바닥 안전노랑·에폭시 초록, 경보 빨강)에서 가져왔습니다.
+- 그림은 모두 캔버스 코드로 그립니다(`core.js`의 `pixCanvas`, `disc`, `ring` 등 픽셀 도구).
+- 효과음은 음원 파일 없이 `js/sfx.js`에서 WebAudio로 합성합니다. 상단 "소리" 버튼으로 끌 수 있습니다.
+
+## 글꼴
+[갈무리(Galmuri)](https://github.com/quiple/galmuri) © Lee Minseo, SIL Open Font License 1.1 — `fonts/ofl.md` 참고

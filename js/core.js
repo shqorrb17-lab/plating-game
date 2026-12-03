@@ -1,4 +1,4 @@
-// 공통 뼈대: 화면 흐름과 자주 쓰는 도구 함수
+// 공통 뼈대: 화면 흐름, 픽셀 그림 도구, 효과
 // 각 공정 파일(s1~s5)은 STAGES.push({...})로 자기 미니게임을 등록한다.
 'use strict';
 
@@ -6,6 +6,19 @@ const STAGES = [];
 const BEST_KEY = 'pdak-tour-best';
 // 게임 전체 상태. lineFails / postFail 은 앞 공정 결과를 뒤 공정에 전달하는 데 쓴다.
 const G = { score: 0, results: [], lineFails: 0, postFail: false };
+
+// 팔레트 — 공정 현장에서 가져온 색
+const C = {
+  tank: '#173f4f', tankD: '#102f3b', liq: '#2c7f94', liqL: '#4fa7b8', wall: '#1f4a5a', wallD: '#183d4b',
+  ink: '#0e1c24',
+  cu: '#e08a4c', cuL: '#f4b07a', cuD: '#9a4f2a',
+  ni: '#d4dbe1', niL: '#f4f7f9', niD: '#8996a2', niDD: '#5c6873',
+  yel: '#f5c400', yelD: '#a88600',
+  ok: '#3e9a63', okL: '#6fd08f', ng: '#e8463a', ngD: '#8f241c',
+  floor: '#2f7a52', floorD: '#256343', cr: '#c9c36a',
+};
+const PX = 3; // 화면 3px = 그림 1픽셀
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- 도구 함수 ----------
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -30,15 +43,88 @@ function loop(step) {
   });
 }
 
-// 캔버스를 화면 크기·해상도에 맞춘다
-function fitCanvas(c) {
-  const d = window.devicePixelRatio || 1;
-  const W = c.clientWidth, H = c.clientHeight;
-  c.width = Math.round(W * d); c.height = Math.round(H * d);
+// ---------- 픽셀 그림 도구 ----------
+// 캔버스를 낮은 해상도로 만들고 화면에서는 크게(픽셀이 보이게) 늘린다
+function pixCanvas(c, scale = PX) {
+  const w = Math.max(1, Math.floor(c.clientWidth / scale));
+  const h = Math.max(1, Math.floor(c.clientHeight / scale));
+  c.width = w; c.height = h;
   const ctx = c.getContext('2d');
-  ctx.setTransform(d, 0, 0, d, 0, 0);
-  return { ctx, W, H };
+  ctx.imageSmoothingEnabled = false;
+  return { ctx, w, h, k: w / c.clientWidth };
 }
+function rect(ctx, x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+function disc(ctx, cx, cy, r, col) {
+  ctx.fillStyle = col; cx = Math.round(cx); cy = Math.round(cy); r = Math.round(r);
+  for (let y = -r; y <= r; y++) { const dx = Math.round(Math.sqrt(Math.max(0, r * r - y * y))); ctx.fillRect(cx - dx, cy + y, dx * 2 + 1, 1); }
+}
+function ring(ctx, cx, cy, r, col, frac = 1, dash = 0) {
+  ctx.fillStyle = col; cx = Math.round(cx); cy = Math.round(cy);
+  const n = Math.max(12, Math.round(r * 7));
+  for (let i = 0; i < n * frac; i++) {
+    if (dash && Math.floor(i / dash) % 2) continue;
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1);
+  }
+}
+function pline(ctx, x0, y0, x1, y1, col) {
+  ctx.fillStyle = col;
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let e = dx + dy;
+  for (;;) {
+    ctx.fillRect(x0, y0, 1, 1);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * e;
+    if (e2 >= dy) { e += dy; x0 += sx; }
+    if (e2 <= dx) { e += dx; y0 += sy; }
+  }
+}
+function ptext(ctx, s, x, y, col, align = 'left') {
+  ctx.font = '8px Galmuri7'; ctx.textBaseline = 'top'; ctx.textAlign = align;
+  ctx.fillStyle = C.ink; ctx.fillText(s, Math.round(x) + 1, Math.round(y) + 1);
+  ctx.fillStyle = col; ctx.fillText(s, Math.round(x), Math.round(y));
+  ctx.textAlign = 'left';
+}
+// 노랑·검정 사선 경고 띠
+function hazard(ctx, x, y, w, h) {
+  rect(ctx, x, y, w, h, C.yel);
+  ctx.fillStyle = C.ink;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if ((i + j) % 6 < 3) ctx.fillRect(Math.round(x) + i, Math.round(y) + j, 1, 1);
+}
+
+// ---------- 효과: 흔들림, 파티클 ----------
+function shake() {
+  if (REDUCED) return;
+  const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake');
+}
+const fxCanvas = document.createElement('canvas');
+fxCanvas.id = 'fx';
+document.addEventListener('DOMContentLoaded', () => document.body.appendChild(fxCanvas));
+const parts = [];
+let fxRunning = false;
+function burst(clientX, clientY, colors = [C.yel, C.okL, C.niL], n = 28) {
+  if (REDUCED) return;
+  const k = 1 / PX;
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), v = rand(30, 90);
+    parts.push({ x: clientX * k, y: clientY * k, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: rand(0.5, 1), c: colors[i % colors.length] });
+  }
+  if (fxRunning) return;
+  fxRunning = true;
+  const { ctx, w, h } = pixCanvas(fxCanvas);
+  loop((dt) => {
+    ctx.clearRect(0, 0, w, h);
+    for (const p of parts) {
+      p.vy += 160 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life > 0) rect(ctx, p.x, p.y, 2, 2, p.c);
+    }
+    for (let i = parts.length - 1; i >= 0; i--) if (parts[i].life <= 0) parts.splice(i, 1);
+    if (!parts.length) { ctx.clearRect(0, 0, w, h); fxRunning = false; return false; }
+    return true;
+  });
+}
+function burstAt(el, colors) { const r = el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, colors); }
 
 // 누르고 있기 버튼
 function bindHold(btn, down, up) {
@@ -46,6 +132,7 @@ function bindHold(btn, down, up) {
     e.preventDefault();
     try { btn.setPointerCapture(e.pointerId); } catch (_) { /* 일부 기기에서 실패해도 무시 */ }
     btn.classList.add('pressed');
+    SFX.unlock();
     down();
   });
   const u = () => { btn.classList.remove('pressed'); up(); };
@@ -54,15 +141,14 @@ function bindHold(btn, down, up) {
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-// "준비… 시작!" 카운트다운
-async function readyGo(container, text = '준비…') {
+// 3, 2, 1 카운트다운
+async function readyGo(container) {
   const ov = document.createElement('div');
   ov.className = 'ready';
-  ov.textContent = text;
   container.appendChild(ov);
-  await sleep(1100);
-  ov.textContent = '시작!';
-  await sleep(450);
+  for (const n of ['3', '2', '1']) { ov.textContent = n; SFX.count(); await sleep(420); }
+  ov.textContent = '시작'; SFX.go();
+  await sleep(320);
   ov.remove();
 }
 
@@ -75,56 +161,121 @@ function renderTop(cur) {
   const items = STAGES.map((s, i) => {
     const r = G.results[i];
     const cls = r ? (r.ok ? 'ok' : 'ng') : (i === cur ? 'cur' : '');
-    return `<li class="${cls}"><b>${i + 1}</b><span>${s.short}</span></li>`;
+    return `<li class="${cls}" title="${s.name}">${s.short}</li>`;
   });
-  items.push(`<li class="${cur === STAGES.length ? 'cur' : ''}"><b>★</b><span>출하</span></li>`);
+  items.push(`<li class="${cur === STAGES.length ? 'cur' : ''}">출하</li>`);
   $('#steps').innerHTML = items.join('');
+}
+
+// 시작 화면의 공장 라인 애니메이션: 구리 코일이 풀려 탱크를 지나 은색 롤로 감긴다
+function heroLoop(canvas, alive) {
+  const { ctx, w, h } = pixCanvas(canvas);
+  let t = 0;
+  const bubbles = [];
+  const tanks = [
+    { x: w * 0.28, name: '전처리', liq: C.liq },
+    { x: w * 0.48, name: '도금', liq: '#5f7c8c' },
+    { x: w * 0.68, name: '후처리', liq: '#7d8a4a' },
+  ];
+  const tw = Math.round(w * 0.15), ty = Math.round(h * 0.5), th = Math.round(h * 0.3);
+  const sy = Math.round(h * 0.42);           // 띠 높이
+  return loop((dt) => {
+    if (!alive()) return false;
+    t += dt;
+    rect(ctx, 0, 0, w, h, C.wall);
+    for (let x = 0; x < w; x += 16) rect(ctx, x, 0, 1, h * 0.82, C.wallD);
+    rect(ctx, 0, h * 0.82, w, h * 0.18, C.floor);
+    for (let x = (-t * 20) % 12; x < w; x += 12) rect(ctx, x, h * 0.86, 6, 1, C.yel);
+    // 언와인더(구리 코일)
+    const ux = Math.round(w * 0.1), uy = sy + 2, ur = Math.round(h * 0.2);
+    rect(ctx, ux - 3, uy, 6, h * 0.82 - uy, C.niD);
+    disc(ctx, ux, uy, ur, C.cuD); disc(ctx, ux, uy, ur - 1, C.cu);
+    for (let r = 4; r < ur - 1; r += 3) ring(ctx, ux, uy, r, C.cuL, 1, 0);
+    const a = t * 3; rect(ctx, ux + Math.cos(a) * (ur - 3), uy + Math.sin(a) * (ur - 3), 2, 2, C.cuD);
+    disc(ctx, ux, uy, 3, C.niL);
+    // 탱크
+    for (const k of tanks) {
+      const x0 = Math.round(k.x - tw / 2);
+      rect(ctx, x0 - 1, ty - 1, tw + 2, th + 2, C.ink);
+      rect(ctx, x0, ty, tw, th, k.liq);
+      rect(ctx, x0, ty, tw, 1, C.liqL);
+      if (Math.random() < 0.4) bubbles.push({ x: rand(x0 + 2, x0 + tw - 2), y: ty + th - 2, v: rand(8, 18) });
+      ptext(ctx, k.name, k.x, ty + th + 4, C.niL, 'center');
+    }
+    for (const b of bubbles) b.y -= b.v * dt;
+    for (let i = bubbles.length - 1; i >= 0; i--) if (bubbles[i].y < ty + 1) bubbles.splice(i, 1);
+    for (const b of bubbles) rect(ctx, b.x, b.y, 1, 1, C.niL);
+    // 소재 띠: 도금조를 지나면 구리색 → 니켈색
+    const ni0 = Math.round(tanks[1].x);
+    rect(ctx, ux, sy - 1, ni0 - ux, 2, C.cu);
+    rect(ctx, ni0, sy - 1, w * 0.9 - ni0, 2, C.ni);
+    for (const k of tanks) { // 띠가 탱크 속으로 내려갔다 올라오는 롤러
+      disc(ctx, k.x - tw / 2 + 2, sy, 2, C.niDD); disc(ctx, k.x + tw / 2 - 2, sy, 2, C.niDD);
+    }
+    for (let x = ux + ((t * 24) % 8); x < w * 0.9; x += 8) rect(ctx, x, sy - 1, 1, 2, x < ni0 ? C.cuD : C.niD);
+    // 리와인더(은색 롤, 천천히 커진다)
+    const rx = Math.round(w * 0.9), rr = Math.round(h * 0.08 + ((t * 0.6) % 1) * h * 0.08);
+    rect(ctx, rx - 3, sy, 6, h * 0.82 - sy, C.niD);
+    disc(ctx, rx, sy + rr, rr, C.niD); disc(ctx, rx, sy + rr, rr - 1, C.ni);
+    for (let r = 3; r < rr - 1; r += 3) ring(ctx, rx, sy + rr, r, C.niL);
+    disc(ctx, rx, sy + rr, 2, C.ink);
+    return true;
+  });
 }
 
 async function titleScreen() {
   Object.assign(G, { score: 0, results: [], lineFails: 0, postFail: false });
   renderTop(-1);
   show(`
-    <div class="card title">
-      <div class="company">POONGSAN DAK</div>
+    <div class="title">
+      <canvas class="hero pix" id="hero"></canvas>
       <h1>풍산디에이케이<br>공정 여행</h1>
-      <p class="sub">리드탭용 메탈 소재가<br>만들어지기까지</p>
-      <div class="mini-map">${STAGES.map((s) => `<span>${s.short}</span>`).join('<i>→</i>')}<i>→</i><span>출하</span></div>
-      <p class="muted">최고 기록 ${getBest()}점</p>
+      <p class="sub">구리 코일 한 롤이 리드탭용 메탈 소재가 되기까지, 다섯 개 공정을 직접 돌려 보세요.</p>
       <button class="btn primary" id="go">여행 시작</button>
+      <p class="best">최고 기록 <b>${getBest()}</b>점</p>
     </div>`);
+  let alive = true;
+  heroLoop($('#hero'), () => alive);
   await once($('#go'));
+  alive = false;
 }
 
 async function introScreen(s, i) {
   show(`
-    <div class="card intro">
-      <div class="step">공정 ${i + 1} / ${STAGES.length}</div>
+    <article class="sheet">
+      <header><span>작업 지시서</span><span>공정 ${i + 1} / ${STAGES.length}</span></header>
       <h2>${s.name}</h2>
-      <p class="desc">${s.desc}</p>
+      <dl>
+        <dt>하는 일</dt><dd>${s.desc}</dd>
+        <dt>조작</dt><dd>${s.how}</dd>
+        <dt>대표 불량</dt><dd class="defect">${s.defect}</dd>
+      </dl>
       ${s.warn ? `<p class="warn">${s.warn}</p>` : ''}
-      <div class="how"><b>게임 방법</b><p>${s.how}</p></div>
-      <p class="muted">대표 불량: <b>${s.defect}</b></p>
-      <button class="btn primary" id="go">시작</button>
-    </div>`);
+      <button class="btn primary" id="go">작업 시작</button>
+    </article>`);
   await once($('#go'));
 }
 
 async function resultScreen(s, r, i) {
   const last = i + 1 >= STAGES.length;
   show(`
-    <div class="card result ${r.ok ? 'ok' : 'ng'}">
-      <div class="step">공정 ${i + 1} · ${s.name}</div>
-      ${r.ok
-        ? '<div class="big ok">합격!</div>'
-        : `<div class="defect-card"><div class="label">대표 불량</div>
-             <div class="big">${r.defect || s.defect}</div>
-             <p>${r.cause || s.cause}</p></div>`}
+    <article class="sheet report ${r.ok ? 'ok' : 'ng'}">
+      <header><span>검사 성적서</span><span>공정 ${i + 1} ${s.name}</span></header>
+      <div class="stamp-wrap"><div class="stamp" id="stamp">${r.ok ? '합격' : (r.defect || s.defect)}</div></div>
+      ${r.ok ? '' : `<p class="cause">${r.cause || s.cause}</p>`}
       ${r.detail ? `<p class="detail">${r.detail}</p>` : ''}
-      <div class="gain">+${r.score}점</div>
-      <div class="lesson">💡 ${s.lesson}</div>
-      <button class="btn primary" id="go">${last ? '출하하기 →' : '다음 공정 →'}</button>
-    </div>`);
+      <p class="gain">+${r.score}점</p>
+      <p class="lesson">${s.lesson}</p>
+      <button class="btn primary" id="go">${last ? '출하하기' : '다음 공정으로'}</button>
+    </article>`);
+  const st = $('#stamp');
+  setTimeout(() => {
+    st.classList.add('in');
+    SFX.stamp();
+    setTimeout(() => {
+      if (r.ok) { SFX.ok(); burstAt(st, [C.okL, C.yel, C.niL]); } else { SFX.ng(); shake(); }
+    }, 120);
+  }, 250);
   await once($('#go'));
 }
 
@@ -133,23 +284,34 @@ async function finalScreen() {
   const newBest = G.score > prevBest;
   if (newBest) localStorage.setItem(BEST_KEY, String(G.score));
   renderTop(STAGES.length);
+  const okCount = G.results.filter((r) => r.ok).length;
   show(`
-    <div class="card final">
-      <div class="roll"></div>
-      <h2>풍산디에이케이<br>리드탭용 메탈 소재 완성!</h2>
+    <article class="sheet final">
+      <header><span>출하 완료</span><span>합격 ${okCount} / ${STAGES.length}</span></header>
+      <canvas class="roll pix" id="roll"></canvas>
+      <h2>풍산디에이케이<br>리드탭용 메탈 소재 출하</h2>
       <ol class="map">${STAGES.map((s, i) => {
         const r = G.results[i];
-        return `<li class="${r.ok ? 'ok' : 'ng'}"><span>${i + 1}. ${s.name}</span><b>${r.ok ? '✓ 합격' : '✗ ' + (r.defect || s.defect)}</b></li>`;
+        return `<li class="${r.ok ? 'ok' : 'ng'}"><span>${s.name}</span><b>${r.ok ? '합격' : (r.defect || s.defect)}</b></li>`;
       }).join('')}</ol>
-      <div class="total">총점 <b>${G.score}</b>점</div>
-      <p class="muted">${newBest ? '🎉 신기록!' : `최고 기록 ${prevBest}점`}</p>
-      <p class="lesson">💡 앞 공정이 뒤 공정 품질을 결정합니다.</p>
-      <button class="btn primary" id="go">다시 하기</button>
-    </div>`);
+      <p class="total"><b>${G.score}</b>점</p>
+      <p class="best">${newBest ? '신기록입니다!' : `최고 기록 ${prevBest}점`}</p>
+      <p class="lesson">앞 공정이 뒤 공정 품질을 결정합니다. 불량이 난 공정을 다시 도전해 보세요.</p>
+      <button class="btn primary" id="go">처음부터 다시</button>
+    </article>`);
+  // 완성된 은색 롤 그림
+  const { ctx, w, h } = pixCanvas($('#roll'));
+  const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 2;
+  disc(ctx, cx, cy, r, C.niDD); disc(ctx, cx, cy, r - 1, C.ni);
+  for (let k = 4; k < r - 1; k += 3) ring(ctx, cx, cy, k, C.niL);
+  disc(ctx, cx, cy, Math.round(r * 0.3), C.niD); disc(ctx, cx, cy, Math.round(r * 0.22), C.tank);
+  SFX.fanfare();
+  if (okCount === STAGES.length) setTimeout(() => burstAt($('#roll'), [C.yel, C.niL, C.okL, C.cu]), 300);
   await once($('#go'));
 }
 
 async function main() {
+  await document.fonts.load('8px Galmuri7').catch(() => {});
   for (;;) {
     await titleScreen();
     for (let i = 0; i < STAGES.length; i++) {
@@ -168,6 +330,14 @@ async function main() {
   }
 }
 
+// 버튼 공통 효과음, 음소거 버튼
+document.addEventListener('click', (e) => { if (e.target.closest('.btn')) { SFX.unlock(); SFX.click(); } });
+document.addEventListener('DOMContentLoaded', () => {
+  const m = $('#mute');
+  const paint = () => { m.textContent = SFX.muted ? '무음' : '소리'; m.classList.toggle('off', SFX.muted); };
+  paint();
+  m.addEventListener('click', () => { SFX.toggle(); paint(); });
+});
 window.addEventListener('load', main);
 
 // PWA: 오프라인 캐시
