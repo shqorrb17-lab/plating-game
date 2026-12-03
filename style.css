@@ -1,5 +1,5 @@
 /* 풍산디에이케이 공정 여행 — 레트로 픽셀 스타일
-   색: 도금조 전해액(배경) · 구리 · 니켈 · 공장 바닥 안전노랑/에폭시 초록 · 경보 빨강
+   색: 작업복 남색(배경) · 로고 금색(버튼·강조) · 구리 · 니켈 · 공장 바닥 안전노랑/에폭시 초록 · 경보 빨강
    글꼴: 갈무리(Galmuri, OFL) — 권장 크기의 배수로만 쓴다 (14→15px, 11→12/24/36px, 7→8px) */
 
 @font-face { font-family: 'Galmuri14'; src: url('fonts/Galmuri14.woff2') format('woff2'); font-display: swap; }
@@ -9,11 +9,12 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --tank: #173f4f; --tank-d: #102f3b; --liq: #2c7f94;
-  --ink: #0e1c24;
+  --tank: #232938; --tank-d: #191d28; --liq: #3a4a66;
+  --ink: #11141c;
   --cu: #e08a4c; --cu-d: #9a4f2a;
   --ni: #d4dbe1; --ni-l: #f4f7f9; --ni-d: #8996a2;
-  --yel: #f5c400; --yel-d: #a88600;
+  --yel: #c9a755; --yel-d: #7d6530; --gold-l: #e2c77e; /* 로고 금색 */
+  --safety: #f5c400; /* 안전 표지는 현장 안전노랑 유지 */
   --ok: #3e9a63; --ok-l: #6fd08f; --ng: #e8463a; --ng-d: #8f241c;
   --p: 3px; /* 픽셀 한 칸 */
   /* 모서리가 계단처럼 깎인 픽셀 테두리 */
@@ -31,7 +32,7 @@ html, body {
   touch-action: manipulation;
   overscroll-behavior: none;
 }
-b, strong { font-weight: normal; color: var(--yel); }
+b, strong { font-weight: normal; color: var(--gold-l); }
 .pix, canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 
 #app {
@@ -51,15 +52,15 @@ b, strong { font-weight: normal; color: var(--yel); }
 #top { display: flex; align-items: stretch; gap: 9px; }
 #steps { flex: 1; display: flex; list-style: none; gap: 3px; align-items: center; padding: 6px; background: var(--tank-d); box-shadow: var(--edge); }
 #steps li {
-  flex: 1; text-align: center; font: 12px/1 'Galmuri11B', sans-serif; padding: 6px 0; color: var(--ni-d);
+  flex: 1; text-align: center; font: 15px/1 'Galmuri14', sans-serif; padding: 6px 0; color: var(--ni-d); white-space: nowrap; letter-spacing: -1px;
   background: var(--tank); position: relative;
 }
 #steps li.cur { background: var(--yel); color: var(--ink); }
 #steps li.ok { background: var(--ok); color: var(--ni-l); }
 #steps li.ng { background: var(--ng); color: var(--ni-l); }
 .score { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; min-width: 48px; font-size: 12px; color: var(--ni-d); line-height: 1.2; }
-.score b { font-size: 24px; color: var(--yel); font-variant-numeric: tabular-nums; }
-#mute { font: 12px/1.2 'Galmuri11B', sans-serif; padding: 0 6px; white-space: nowrap; color: var(--ink); background: var(--ni); border: none; box-shadow: var(--edge); }
+.score b { font-size: 24px; color: var(--gold-l); font-variant-numeric: tabular-nums; }
+#mute { font: 15px/1.2 'Galmuri14', sans-serif; padding: 0 6px; white-space: nowrap; color: var(--ink); background: var(--ni); border: none; box-shadow: var(--edge); }
 #mute.off { background: var(--ni-d); }
 
 #screen { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; padding: var(--p); }
@@ -84,22 +85,22 @@ b, strong { font-weight: normal; color: var(--yel); }
 .title h1 { font: 36px/1.25 'Galmuri11B', sans-serif; color: var(--ni-l); text-shadow: 3px 3px 0 var(--ink); }
 .title .sub { color: var(--ni); max-width: 30em; }
 .best { font-size: 15px; color: var(--ni-d); }
-.best b { color: var(--yel); font-size: 12px; }
+.best b { color: var(--gold-l); font-size: 12px; }
 
 /* ---------- 작업 지시서 / 검사 성적서: 니켈판 서류 ---------- */
 .sheet {
   margin: auto 0; background: var(--ni); color: var(--ink); box-shadow: var(--edge), 6px 6px 0 0 var(--ink);
   display: flex; flex-direction: column; gap: 12px; padding: 0 15px 15px;
 }
-.sheet header { display: flex; justify-content: space-between; margin: 0 -15px; padding: 6px 15px; background: var(--ink); color: var(--yel); font: 12px/1.6 'Galmuri11B', sans-serif; }
+.sheet header { display: flex; justify-content: space-between; margin: 0 -15px; padding: 6px 15px; background: var(--ink); color: var(--gold-l); font: 15px/1.4 'Galmuri14', sans-serif; }
 .sheet h2 { font: 24px/1.3 'Galmuri11B', sans-serif; }
 .sheet dl { display: grid; grid-template-columns: 5.5em 1fr; gap: 9px 9px; }
-.sheet dt { font: 12px/1.9 'Galmuri11B', sans-serif; color: #44515c; }
+.sheet dt { font: 15px/1.6 'Galmuri14', sans-serif; color: #44515c; }
 .sheet dd b { color: var(--cu-d); }
 .sheet dd.defect { font: 24px/1.2 'Galmuri11B', sans-serif; color: var(--ng-d); }
 .sheet .warn {
-  padding: 9px 12px; font: 12px/1.6 'Galmuri11B', sans-serif; color: var(--ink); background: var(--yel);
-  border: 6px solid transparent; border-image: repeating-linear-gradient(45deg, var(--ink) 0 6px, var(--yel) 6px 12px) 6;
+  padding: 9px 12px; font: 15px/1.6 'Galmuri14', sans-serif; color: var(--ink); background: var(--safety);
+  border: 6px solid transparent; border-image: repeating-linear-gradient(45deg, var(--ink) 0 6px, var(--safety) 6px 12px) 6;
 }
 .sheet .btn { margin-top: 3px; }
 
@@ -131,15 +132,15 @@ b, strong { font-weight: normal; color: var(--yel); }
 /* ---------- 미니게임 공통 ---------- */
 .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; position: relative; }
 .hud { display: flex; justify-content: space-between; gap: 9px; padding: 6px 9px; background: var(--tank-d); box-shadow: var(--edge); color: var(--ni-d); font-size: 15px; }
-.hud b { color: var(--yel); font-size: 12px; font-variant-numeric: tabular-nums; }
+.hud b { color: var(--gold-l); font-size: 12px; font-variant-numeric: tabular-nums; }
 .tip { padding: 6px 9px; background: var(--tank-d); box-shadow: var(--edge); }
-.tip b { color: var(--yel); }
+.tip b { color: var(--gold-l); }
 .msg { min-height: 3.2em; text-align: center; }
 .msg.ok { color: var(--ok-l); } .msg.ng { color: #ff8a80; }
 .cv { width: 100%; flex: 1; min-height: 150px; display: block; touch-action: none; box-shadow: var(--edge); background: var(--ink); }
 .ready {
   position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
-  background: rgba(14, 28, 36, .7); font: 72px/1 'Galmuri11B', sans-serif; color: var(--yel); text-shadow: 6px 6px 0 var(--ink);
+  background: rgba(17, 20, 28, .7); font: 72px/1 'Galmuri11B', sans-serif; color: var(--gold-l); text-shadow: 6px 6px 0 var(--ink);
 }
 .bar { height: 12px; background: var(--ink); box-shadow: var(--edge); }
 .bar div { height: 100%; width: 0; background: var(--yel); }
@@ -158,7 +159,7 @@ b, strong { font-weight: normal; color: var(--yel); }
 
 /* ---------- 연속 라인 ---------- */
 .linemap { display: flex; list-style: none; gap: 3px; }
-.linemap li { flex: 1; text-align: center; font: 12px/1 'Galmuri11B', sans-serif; padding: 6px 0; background: var(--tank-d); color: var(--ni-d); }
+.linemap li { flex: 1; text-align: center; font: 15px/1 'Galmuri14', sans-serif; white-space: nowrap; letter-spacing: -1px; padding: 6px 0; background: var(--tank-d); color: var(--ni-d); }
 .linemap li.cur { background: var(--yel); color: var(--ink); }
 .linemap li.done { background: var(--liq); color: var(--ni-l); }
 .sub { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; position: relative; }

@@ -9,8 +9,8 @@ const G = { score: 0, results: [], lineFails: 0, postFail: false };
 
 // 팔레트 — 공정 현장에서 가져온 색
 const C = {
-  tank: '#173f4f', tankD: '#102f3b', liq: '#2c7f94', liqL: '#4fa7b8', wall: '#1f4a5a', wallD: '#183d4b',
-  ink: '#0e1c24',
+  tank: '#232938', tankD: '#191d28', liq: '#2c7f94', liqL: '#4fa7b8', wall: '#2c3346', wallD: '#252b3c', // 작업복 남색 계열
+  ink: '#11141c',
   cu: '#e08a4c', cuL: '#f4b07a', cuD: '#9a4f2a',
   ni: '#d4dbe1', niL: '#f4f7f9', niD: '#8996a2', niDD: '#5c6873',
   yel: '#f5c400', yelD: '#a88600',
