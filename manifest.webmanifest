@@ -1,7 +1,7 @@
 {
-  "name": "도금 두께 맞추기",
-  "short_name": "도금게임",
-  "description": "버튼을 누르는 동안 도금이 쌓여요. 목표 두께에서 손을 떼세요!",
+  "name": "풍산디에이케이 공정 여행",
+  "short_name": "공정여행",
+  "description": "리드탭용 메탈 소재가 만들어지는 공정을 게임으로 배워요",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -10,9 +10,26 @@
   "theme_color": "#14181f",
   "lang": "ko",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
   ]
 }
